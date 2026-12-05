@@ -9,6 +9,7 @@ import { SLOTS } from "@/lib/builder/slots";
 import { DEFAULT_LOCATION } from "@/lib/store-config";
 import type { LocalizedText } from "@/lib/localized";
 import { db } from "@/server/db";
+import { getPrebuilts } from "@/server/prebuilts";
 import { publicUrl } from "@/server/storage";
 
 // The cart lives in the database; the browser only holds a random token in an
@@ -38,6 +39,19 @@ export type CartLineView = {
 export type CartBuildView = {
   id: string;
   parts: CartLineView[];
+};
+
+// A pre-built PC in the cart: one unique, already-assembled machine, bought
+// as it is. Its price is its parts' current prices.
+export type CartPrebuiltView = {
+  // The pre-built PC's id.
+  id: string;
+  title: LocalizedText;
+  imageUrl: string | null;
+  // Still for sale. Another customer may have ordered it since it was added.
+  available: boolean;
+  parts: CartLineView[];
+  priceCents: number;
 };
 
 const productInclude = {
@@ -143,18 +157,82 @@ export async function removeCartBuild(id: string) {
   await db.cartBuild.deleteMany({ where: { id, cart: { token } } });
 }
 
+export async function getCartPrebuilts(): Promise<CartPrebuiltView[]> {
+  const token = await readToken();
+  if (!token) return [];
+  const entries = await db.cartPrebuilt.findMany({
+    where: { cart: { token } },
+    orderBy: { createdAt: "asc" },
+    select: { prebuiltId: true },
+  });
+  const prebuilts = await getPrebuilts(entries.map((e) => e.prebuiltId));
+  const byId = new Map(prebuilts.map((p) => [p.id, p]));
+  return entries.flatMap(({ prebuiltId }) => {
+    const prebuilt = byId.get(prebuiltId);
+    // One taken off the store since (back to draft) isn't shown at all.
+    if (!prebuilt || prebuilt.status === "DRAFT") return [];
+    const available = prebuilt.status === "AVAILABLE";
+    return [
+      {
+        id: prebuilt.id,
+        title: prebuilt.title,
+        imageUrl: prebuilt.imageUrl,
+        available,
+        priceCents: prebuilt.priceCents,
+        parts: prebuilt.parts.map((part) => ({
+          productId: part.productId,
+          slug: part.slug,
+          sku: part.sku,
+          name: part.name,
+          brand: part.brand,
+          categorySlug: part.categorySlug,
+          unitPriceCents: part.unitPriceCents,
+          quantity: part.quantity,
+          imageUrl: part.imageUrl,
+          // The parts are already in the PC, not on the shelf.
+          available: available ? part.quantity : 0,
+          slot: part.slot,
+        })),
+      },
+    ];
+  });
+}
+
+// Always one: each pre-built PC is unique.
+export async function addPrebuiltToCart(prebuiltId: string): Promise<boolean> {
+  const prebuilt = await db.prebuiltPc.findFirst({
+    where: { id: prebuiltId, status: "AVAILABLE" },
+    select: { id: true },
+  });
+  if (!prebuilt) return false;
+  const cartId = await ensureCart();
+  await db.cartPrebuilt.upsert({
+    where: { cartId_prebuiltId: { cartId, prebuiltId } },
+    create: { cartId, prebuiltId },
+    update: {},
+  });
+  return true;
+}
+
+export async function removeCartPrebuilt(prebuiltId: string) {
+  const token = await readToken();
+  if (!token) return;
+  await db.cartPrebuilt.deleteMany({ where: { prebuiltId, cart: { token } } });
+}
+
 export async function getCartCount(): Promise<number> {
   const token = await readToken();
   if (!token) return 0;
-  const [result, builds] = await Promise.all([
+  const [result, builds, prebuilts] = await Promise.all([
     db.cartLine.aggregate({
       where: { cart: { token }, product: { status: "ACTIVE" } },
       _sum: { quantity: true },
     }),
     db.cartBuild.count({ where: { cart: { token } } }),
+    db.cartPrebuilt.count({ where: { cart: { token }, prebuilt: { status: { not: "DRAFT" } } } }),
   ]);
-  // An assembled PC counts as one item.
-  return (result._sum.quantity ?? 0) + builds;
+  // An assembled or pre-built PC counts as one item.
+  return (result._sum.quantity ?? 0) + builds + prebuilts;
 }
 
 export async function addToCart(productId: string, quantity: number) {
@@ -195,11 +273,21 @@ export async function clearCart() {
   await db.$transaction([
     db.cartLine.deleteMany({ where: { cart: { token } } }),
     db.cartBuild.deleteMany({ where: { cart: { token } } }),
+    db.cartPrebuilt.deleteMany({ where: { cart: { token } } }),
   ]);
 }
 
-// Loose parts and assembled builds together, as checkout needs them.
+// Loose parts, assembled builds and pre-built PCs together, as checkout
+// needs them.
 export async function getCheckoutCart() {
-  const [lines, builds] = await Promise.all([getCartLines(), getCartBuilds()]);
-  return { lines, builds };
+  const [lines, builds, prebuilts] = await Promise.all([
+    getCartLines(),
+    getCartBuilds(),
+    getCartPrebuilts(),
+  ]);
+  return { lines, builds, prebuilts };
+}
+
+export function cartIsEmpty(cart: { lines: unknown[]; builds: unknown[]; prebuilts: unknown[] }) {
+  return cart.lines.length === 0 && cart.builds.length === 0 && cart.prebuilts.length === 0;
 }

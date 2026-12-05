@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { canTransition, nextStatuses } from "./order-status";
+import {
+  canTransition,
+  hasPrebuilt,
+  includesWindowsPro,
+  isAssembled,
+  nextStatuses,
+} from "./order-status";
 
 const pickup = { fulfilment: "PICKUP", paymentStatus: "UNPAID" } as const;
 
@@ -67,5 +73,36 @@ describe("assembled orders", () => {
     expect(nextStatuses({ ...pickup, status: "CONFIRMED", lines: [{ buildGroup: null }] })).toEqual(
       ["READY", "CANCELLED"],
     );
+  });
+});
+
+describe("pre-built PC orders", () => {
+  // A pre-built's parts share its id as their build group.
+  const prebuilt = [
+    { buildGroup: "pb1", prebuiltId: "pb1" },
+    { buildGroup: "pb1", prebuiltId: "pb1" },
+  ];
+
+  it("are ready now: no assembly step, no build sheet", () => {
+    expect(isAssembled({ lines: prebuilt })).toBe(false);
+    expect(hasPrebuilt({ lines: prebuilt })).toBe(true);
+    expect(nextStatuses({ ...pickup, status: "CONFIRMED", lines: prebuilt })).toEqual([
+      "READY",
+      "CANCELLED",
+    ]);
+  });
+
+  it("still assemble the custom PC in the same order", () => {
+    const mixed = [...prebuilt, { buildGroup: "pc1", prebuiltId: null }];
+    expect(isAssembled({ lines: mixed })).toBe(true);
+    expect(nextStatuses({ ...pickup, status: "CONFIRMED", lines: mixed })).toEqual([
+      "ASSEMBLING",
+      "CANCELLED",
+    ]);
+  });
+
+  it("include Windows 11 Pro like assembled PCs", () => {
+    expect(includesWindowsPro({ assemblyCents: 0, lines: prebuilt })).toBe(true);
+    expect(includesWindowsPro({ assemblyCents: 0, lines: [{ buildGroup: null }] })).toBe(false);
   });
 });

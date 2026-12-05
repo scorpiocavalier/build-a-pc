@@ -33,16 +33,23 @@ export async function buildOrderEmail(
   const number = formatOrderNumber(order.number);
   const settings = await getSettings();
 
+  // A PC's parts follow a heading row naming it: a pre-built PC (ready now)
+  // or one we assemble for the order.
+  const groupHeading = (line: OrderView["lines"][number]) =>
+    line.prebuiltId
+      ? `${t("Cart.prebuiltBuild")}${line.prebuiltTitle ? `: ${localize(line.prebuiltTitle, locale)}` : ""} (${t("Cart.readyNow")})`
+      : t("Cart.assembledBuild");
   const summary: Block = {
     kind: "table",
     rows: [
-      ...order.lines.map(
-        (line) =>
-          [
-            `${line.quantity} × ${localize(line.name, locale)}`,
-            money(line.unitPriceCents * line.quantity),
-          ] as [string, string],
-      ),
+      ...order.lines.flatMap((line, i) => {
+        const starts = line.buildGroup && order.lines[i - 1]?.buildGroup !== line.buildGroup;
+        const row: [string, string] = [
+          `${line.buildGroup ? "  " : ""}${line.quantity} × ${localize(line.name, locale)}`,
+          money(line.unitPriceCents * line.quantity),
+        ];
+        return starts ? [[groupHeading(line), ""] as [string, string], row] : [row];
+      }),
       // Shown at no charge; older orders list the fee and licence they paid for.
       ...(includesWindowsPro(order) ? [[t("Cart.assembledIncludes"), ""] as [string, string]] : []),
       [t("Checkout.subtotal"), money(order.subtotalCents)],

@@ -184,9 +184,10 @@ export async function listBrands() {
 // Where a product is used, which decides whether "Delete product" deletes or
 // archives it, and what the confirmation says.
 async function productUsage(client: Prisma.TransactionClient, id: string): Promise<ProductUsage> {
-  const [orders, purchases, builds] = await Promise.all([
+  const [orders, purchases, prebuilts, builds] = await Promise.all([
     client.order.count({ where: { lines: { some: { productId: id } } } }),
     client.purchase.count({ where: { lines: { some: { productId: id } } } }),
+    client.prebuiltPc.count({ where: { items: { some: { productId: id } } } }),
     client.build.findMany({
       where: { items: { some: { productId: id } } },
       orderBy: { position: "asc" },
@@ -197,6 +198,7 @@ async function productUsage(client: Prisma.TransactionClient, id: string): Promi
   return {
     orders,
     purchases,
+    prebuilts,
     featuredBuilds: featured.map(
       (b) => (b.title as LocalizedText | null)?.en || b.name || b.shareId,
     ),
@@ -218,7 +220,7 @@ export type DeleteProductResult = {
 
 // Deletes a product that was never sold or bought, or archives one that was
 // (past orders, refunds, reports and average costs still need it). Either way
-// it's taken out of every build, so prebuilt PCs get a replacement part and
+// it's taken out of every build, so Custom PC presets get a replacement part and
 // customers' builds don't keep an unavailable one. Returns null if the product
 // doesn't exist. The caller checks admin access and deletes the image files.
 export async function deleteProduct(

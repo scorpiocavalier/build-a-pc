@@ -170,6 +170,7 @@ model Product {
   cartLines     CartLine[]
   orderLines    OrderLine[]
   buildItems    BuildItem[]
+  prebuiltItems PrebuiltItem[]
   wishlistedBy  WishlistItem[]
 
   @@index([categoryId, status])
@@ -219,6 +220,8 @@ enum MovementReason {
   RETURN
   WRITE_OFF
   PURCHASE
+  // Parts built into a pre-built PC (negative) or taken back out of one (positive).
+  ASSEMBLY
 }
 
 model InventoryMovement {
@@ -310,13 +313,14 @@ model TaxRate {
 // ─── Cart ────────────────────────────────────────────────────────────────────
 
 model Cart {
-  id        String      @id @default(cuid())
+  id        String         @id @default(cuid())
   // Random value stored in the customer's httpOnly cookie.
-  token     String      @unique
+  token     String         @unique
   lines     CartLine[]
   builds    CartBuild[]
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  prebuilts CartPrebuilt[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
 }
 
 model CartLine {
@@ -409,13 +413,15 @@ model Order {
   refundedCents   Int           @default(0)
   updatedAt       DateTime      @updatedAt
 
-  user     User?           @relation(fields: [userId], references: [id])
-  location Location        @relation(fields: [locationId], references: [id])
-  lines    OrderLine[]
-  payments Payment[]
-  events   OrderEvent[]
-  returns  ReturnRequest[]
-  refunds  Refund[]
+  user      User?           @relation(fields: [userId], references: [id])
+  location  Location        @relation(fields: [locationId], references: [id])
+  lines     OrderLine[]
+  payments  Payment[]
+  events    OrderEvent[]
+  returns   ReturnRequest[]
+  refunds   Refund[]
+  // Pre-built PCs this order holds (reserved) or bought (sold).
+  prebuilts PrebuiltPc[]
 
   @@index([status, placedAt])
   @@index([scheduledFor])
@@ -432,8 +438,12 @@ model OrderLine {
   name           Json // LocalizedText
   unitPriceCents Int
   quantity       Int
-  // Lines of one assembled PC share this id (the cart build's id).
+  // Lines of one assembled PC share this id (the cart build's id, or the
+  // pre-built PC's id for a pre-built).
   buildGroup     String?
+  // Set on the parts of a pre-built PC: already assembled, and already out of
+  // parts stock, so the order neither reserves nor deducts them.
+  prebuiltId     String?
   // Which builder slot the part filled, for the build sheet.
   slot           BuildSlot?
   // Average cost at the store when the order was handed over (for profit).
@@ -441,7 +451,10 @@ model OrderLine {
 
   order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product     Product      @relation(fields: [productId], references: [id])
+  prebuilt    PrebuiltPc?  @relation(fields: [prebuiltId], references: [id], onDelete: SetNull)
   returnLines ReturnLine[]
+
+  @@index([prebuiltId])
 }
 
 enum PaymentRecordStatus {
@@ -537,7 +550,8 @@ model Build {
   editToken   String       @unique
   // Location whose stock the part picker shows.
   location    LocationCode @default(TOR)
-  // Featured builds appear on /prebuilt with a name and description.
+  // Featured builds are the Custom PC presets on /custom, with a name and
+  // description; customers copy one into the builder and change any part.
   featured    Boolean      @default(false)
   title       Json? // LocalizedText
   description Json? // LocalizedText
@@ -576,6 +590,86 @@ model CartBuild {
   createdAt DateTime @default(now())
 
   cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+}
+
+// ─── Pre-built PCs ───────────────────────────────────────────────────────────
+
+// DRAFT: being put together, parts still in parts stock.
+// AVAILABLE: assembled and listed on /in-stock; its parts left parts stock.
+// RESERVED: held by an open order. Back to AVAILABLE if the order is cancelled.
+// SOLD: the order was handed over.
+enum PrebuiltStatus {
+  DRAFT
+  AVAILABLE
+  RESERVED
+  SOLD
+}
+
+// One unique, already-assembled PC. Its price is the sum of its parts'
+// current prices (src/lib/prebuilt/prebuilt.ts), never typed in.
+model PrebuiltPc {
+  id          String         @id @default(cuid())
+  title       Json // LocalizedText
+  description Json // LocalizedText
+  status      PrebuiltStatus @default(DRAFT)
+  // The order holding it (RESERVED) or that bought it (SOLD).
+  orderId     String?
+  listedAt    DateTime?
+  soldAt      DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  order       Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  items       PrebuiltItem[]
+  images      PrebuiltImage[]
+  cartEntries CartPrebuilt[]
+  orderLines  OrderLine[]
+
+  @@index([status])
+}
+
+model PrebuiltItem {
+  prebuiltId    String
+  slot          BuildSlot
+  productId     String
+  quantity      Int       @default(1)
+  // Average cost of the part when it went into the PC, for profit reports.
+  unitCostCents Float?
+
+  prebuilt PrebuiltPc @relation(fields: [prebuiltId], references: [id], onDelete: Cascade)
+  product  Product    @relation(fields: [productId], references: [id])
+
+  @@id([prebuiltId, slot])
+  @@index([productId])
+}
+
+// Real photos of the assembled PC. Without any, the case's photo is shown.
+model PrebuiltImage {
+  id         String   @id @default(cuid())
+  prebuiltId String
+  // Storage key; the public URL is derived by src/server/storage.
+  key        String
+  width      Int
+  height     Int
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  prebuilt PrebuiltPc @relation(fields: [prebuiltId], references: [id], onDelete: Cascade)
+
+  @@index([prebuiltId, position])
+}
+
+// A pre-built PC in a cart. Always one: each pre-built is a unique machine.
+model CartPrebuilt {
+  id         String   @id @default(cuid())
+  cartId     String
+  prebuiltId String
+  createdAt  DateTime @default(now())
+
+  cart     Cart       @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  prebuilt PrebuiltPc @relation(fields: [prebuiltId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, prebuiltId])
 }
 
 // ─── Customer accounts ──────────────────────────────────────────────────────

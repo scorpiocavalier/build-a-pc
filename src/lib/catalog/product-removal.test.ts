@@ -14,6 +14,14 @@ describe("removalOutcome", () => {
     expect(removalOutcome({ orders: 1, purchases: 0 })).toBe("archived");
     expect(removalOutcome({ orders: 0, purchases: 2 })).toBe("archived");
   });
+
+  it("archives a product built into a pre-built PC", () => {
+    expect(removalOutcome({ orders: 0, purchases: 0, prebuilts: 1 })).toBe("archived");
+    expect(removalConfirmation(product, { ...unused, prebuilts: 2 }).body).toEqual([
+      "This product appears in 2 pre-built PCs, so it will be archived instead of deleted. " +
+        "It disappears from the store and the builder, and past orders keep it.",
+    ]);
+  });
 });
 
 describe("removalConfirmation", () => {
@@ -45,21 +53,21 @@ describe("removalConfirmation", () => {
     );
   });
 
-  it("lists the prebuilt PCs first, then customer builds", () => {
+  it("lists the Custom PC presets first, then customer builds", () => {
     const c = removalConfirmation(product, {
       ...unused,
       featuredBuilds: ["Astral White", "Nebula", "Comet"],
       otherBuilds: 2,
     });
     expect(c.body).toEqual([
-      "It's part of these prebuilt PCs: “Astral White”, “Nebula” and “Comet”. It will be removed from them, so pick a replacement part.",
+      "It's part of these Custom PC presets: “Astral White”, “Nebula” and “Comet”. It will be removed from them, so pick a replacement part.",
       "It will also be removed from 2 customer builds.",
       "This can't be undone.",
     ]);
     expect(
       removalConfirmation(product, { ...unused, orders: 1, featuredBuilds: ["Nebula"] }).body[0],
     ).toBe(
-      "It's part of this prebuilt PC: “Nebula”. It will be removed from it, so pick a replacement part.",
+      "It's part of this Custom PC preset: “Nebula”. It will be removed from it, so pick a replacement part.",
     );
   });
 });

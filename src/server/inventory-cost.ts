@@ -1,4 +1,5 @@
-import "server-only";
+// No "server-only" import: the seed script (via src/server/prebuilt-stock.ts)
+// uses these too. Every caller passes its own database client.
 
 import { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_LOCATION } from "@/lib/store-config";

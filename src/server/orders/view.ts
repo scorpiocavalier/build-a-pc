@@ -12,7 +12,7 @@ import { siteUrl } from "@/lib/site-url";
 
 const orderInclude = {
   location: true,
-  lines: { orderBy: { id: "asc" } },
+  lines: { orderBy: { id: "asc" }, include: { prebuilt: { select: { title: true } } } },
   payments: { orderBy: { createdAt: "asc" } },
   events: { orderBy: { createdAt: "asc" } },
   returns: { include: { lines: true }, orderBy: { createdAt: "asc" } },
@@ -36,7 +36,11 @@ export type OrderView = Omit<
   deliveryAddress: DeliveryAddress | null;
   requestedWindow: RequestedWindow;
   taxBreakdown: TaxLine[];
-  lines: (Omit<OrderRow["lines"][number], "name"> & { name: LocalizedText })[];
+  lines: (Omit<OrderRow["lines"][number], "name" | "prebuilt"> & {
+    name: LocalizedText;
+    // The pre-built PC's name, on its parts' lines.
+    prebuiltTitle: LocalizedText | null;
+  })[];
   location: Omit<OrderRow["location"], "name" | "address" | "hours"> & {
     name: LocalizedText;
     address: LocalizedText;
@@ -50,7 +54,11 @@ function toView(row: OrderRow): OrderView {
     deliveryAddress: row.deliveryAddress as DeliveryAddress | null,
     requestedWindow: row.requestedWindow as RequestedWindow,
     taxBreakdown: row.taxBreakdown as TaxLine[],
-    lines: row.lines.map((line) => ({ ...line, name: line.name as LocalizedText })),
+    lines: row.lines.map(({ prebuilt, ...line }) => ({
+      ...line,
+      name: line.name as LocalizedText,
+      prebuiltTitle: (prebuilt?.title as LocalizedText | undefined) ?? null,
+    })),
     location: {
       ...row.location,
       name: row.location.name as LocalizedText,

@@ -16,6 +16,7 @@ export type AuditEntry = {
     | "inventory"
     | "settings"
     | "build"
+    | "prebuilt"
     | "import"
     | "customer"
     | "purchase";
