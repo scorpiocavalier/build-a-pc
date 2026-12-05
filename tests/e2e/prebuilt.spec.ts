@@ -3,7 +3,14 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 
 import { expect, test } from "./fixtures";
-import { fillContactAndWindow, latestEmailTo, orderFor, stock, uniqueEmail } from "./shop-helpers";
+import {
+  fillContactAndWindow,
+  latestEmailTo,
+  orderFor,
+  stock,
+  testSkuSuffix,
+  uniqueEmail,
+} from "./shop-helpers";
 
 // Pre-built PCs (#40): assembled machines, one of each, at /in-stock; and
 // Custom PCs (the presets customers change in the builder) at /custom.
@@ -25,7 +32,7 @@ type Part = { id: string; sku: string; priceCents: number };
 
 async function copyPart(sql: pg.Client, sourceSku: string, onHand = 5): Promise<Part> {
   const id = randomUUID();
-  const sku = `E2E-PB-${id.slice(0, 8).toUpperCase()}`;
+  const sku = `E2E-PB-${testSkuSuffix()}`;
   const { rows } = await sql.query<{ priceCents: number }>(
     `INSERT INTO "Product" (id, slug, sku, name, description, "brandId", "categoryId", specs, "priceCents", status, "updatedAt")
      SELECT $1, lower($2), $2, jsonb_build_object('en', 'Test part ' || $2, 'fr', 'Pièce test ' || $2),

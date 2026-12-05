@@ -7,13 +7,13 @@ import type { Locator } from "@playwright/test";
 import type pg from "pg";
 
 import { expect, test } from "./fixtures";
-import { createProduct, placePickupOrder, uniqueEmail } from "./shop-helpers";
+import { createProduct, placePickupOrder, testSkuSuffix, uniqueEmail } from "./shop-helpers";
 
 // These tests change data, so they only run in one browser project and use
 // unique SKUs per run.
 test.skip(({ isMobile }) => isMobile, "admin data tests run once, on desktop");
 
-const uniqueSku = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+const uniqueSku = (prefix: string) => `${prefix}-${testSkuSuffix()}`;
 
 test("an admin creates a product and it appears on the store", async ({ adminPage: page }) => {
   const sku = uniqueSku("E2E-PSU");
