@@ -515,7 +515,9 @@ financing.
   - Builds are saved per browser (secret cookie) for everyone, not only signed-in
     customers; each has a read-only share link (`/build/s/<id>`).
   - Prebuilt PCs are featured builds (name, description, order) managed in
-    `/admin/builds`, rather than a separate product type.
+    `/admin/builds`, rather than a separate product type. Since #40 they are
+    "Custom PCs" at `/custom`; ready-made pre-built PCs (one unique PC each,
+    assembled from parts stock) are listed at `/in-stock`.
   - An assembled PC in the cart is a snapshot of the build. Checkout adds the
     flat assembly fee and the Windows licence (a stocked product, SKU set in
     settings) and requires a deposit (30% by default) before assembly. Cash

@@ -71,7 +71,8 @@ read: if it's set on Vercel, delete it.
 - [ ] Import the real catalog with the CSV templates (`/admin/import`),
       English and French names and descriptions, prices and stock.
 - [ ] Product photos (`/admin/products/<id>`).
-- [ ] Feature 2–4 prebuilt PCs (`/admin/builds`).
+- [ ] Feature 2–4 Custom PC presets (`/admin/builds`).
+- [ ] List the pre-built PCs in stock, with photos (`/admin/prebuilts`).
 - [ ] e-Transfer email, deposit % and assembly time (`/admin/settings`).
 - [ ] Logo and brand colours (optional; tokens are in `src/app/globals.css`).
 

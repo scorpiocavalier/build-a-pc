@@ -58,8 +58,9 @@ test.describe("mobile menu", () => {
     en: {
       search: "Search products",
       links: [
+        "Pre-built PCs",
+        "Custom PCs",
         "PC builder",
-        "Prebuilt PCs",
         "My account",
         "Cart",
         "Français",
@@ -71,8 +72,9 @@ test.describe("mobile menu", () => {
     fr: {
       search: "Rechercher des produits",
       links: [
-        "Configurateur",
         "PC préassemblés",
+        "PC personnalisés",
+        "Configurateur",
         "Mon compte",
         "Panier",
         "English",
@@ -122,7 +124,7 @@ test.describe("mobile menu", () => {
       "aria-current",
       "page",
     );
-    await expect(menu.getByRole("link", { name: "Prebuilt PCs" })).not.toHaveAttribute(
+    await expect(menu.getByRole("link", { name: "Custom PCs" })).not.toHaveAttribute(
       "aria-current",
     );
   });
@@ -181,7 +183,7 @@ test("desktop keeps the links in the header, without a menu button", async ({ pa
   test.skip(isMobile, "desktop layout");
   await page.goto("/en");
   const header = page.getByRole("banner");
-  for (const name of ["PC builder", "Prebuilt PCs", "My account", "Cart"]) {
+  for (const name of ["Pre-built PCs", "Custom PCs", "PC builder", "My account", "Cart"]) {
     await expect(header.getByRole("link", { name })).toBeVisible();
   }
   await expect(header.getByRole("searchbox", { name: "Search products" })).toBeVisible();

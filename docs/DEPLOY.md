@@ -54,7 +54,7 @@ request gets its own preview link.
 
 ## What works on this first deploy
 
-- Browsing in English and French, search, the PC builder, prebuilt PCs,
+- Browsing in English and French, search, the PC builder, Custom PCs, pre-built PCs,
   cart, and checkout with **e-Transfer or cash** (orders are real rows in
   your database; emails are only written to Vercel's logs).
 - Order pages, returns requests, policy pages.

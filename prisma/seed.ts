@@ -12,6 +12,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { parseProductInput, type RawProductInput } from "../src/lib/catalog/product-input";
 import { CATEGORIES } from "../src/lib/specs/definitions";
 import { saveProduct } from "../src/server/catalog/save-product";
+import { publishPrebuilt } from "../src/server/prebuilt-stock";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({
@@ -538,7 +539,8 @@ const PRODUCTS: Record<string, Row[]> = {
   ],
 };
 
-// Example prebuilt PCs for /prebuilt, made from the placeholder parts above.
+// Example Custom PCs for /custom (featured builds customers start from and
+// change in the builder), made from the placeholder parts above.
 const FEATURED_BUILDS = [
   {
     shareId: "astral-white",
@@ -574,6 +576,29 @@ const FEATURED_BUILDS = [
       CASE: "CASE-FD-NORTH-B",
       PSU: "PSU-CORS-RM850X",
       COOLER: "AIO-ARC-LF3-360",
+    },
+  },
+];
+
+// Example pre-built PC for /in-stock: assembled and listed, so its parts are
+// taken out of the stock above. Created once; reseeding leaves it alone.
+const PREBUILT_PCS = [
+  {
+    id: "seed-astral-nova",
+    title: { en: "Astral Nova", fr: "Astral Nova" },
+    description: {
+      en: "A white 1440p gaming PC with the Ryzen 5 9600X and an RTX 5070, assembled and tested.",
+      fr: "Un PC de jeu blanc pour le 1440p avec le Ryzen 5 9600X et une RTX 5070, assemblé et testé.",
+    },
+    parts: {
+      CPU: "CPU-AMD-9600X",
+      MOTHERBOARD: "MB-MSI-B650M-A",
+      MEMORY: "RAM-TF-D5-32-6000W",
+      STORAGE: "SSD-WD-SN850X-1T",
+      GPU: "GPU-MSI-5070-VENTUS",
+      CASE: "CASE-TT-VIEW270-W",
+      PSU: "PSU-CORS-RM850X",
+      COOLER: "AIR-TR-PA120SE",
     },
   },
 ];
@@ -641,8 +666,33 @@ async function main() {
     });
   }
 
+  let prebuilts = 0;
+  for (const prebuilt of PREBUILT_PCS) {
+    if (await db.prebuiltPc.findUnique({ where: { id: prebuilt.id } })) continue;
+    const products = await db.product.findMany({
+      where: { sku: { in: Object.values(prebuilt.parts) } },
+    });
+    const bySku = new Map(products.map((p) => [p.sku, p.id]));
+    await db.prebuiltPc.create({
+      data: {
+        id: prebuilt.id,
+        title: prebuilt.title,
+        description: prebuilt.description,
+        items: {
+          create: Object.entries(prebuilt.parts).map(([slot, sku]) => ({
+            slot: slot as keyof typeof prebuilt.parts,
+            productId: bySku.get(sku)!,
+          })),
+        },
+      },
+    });
+    // Same checks and stock movements as publishing it in the admin.
+    await publishPrebuilt(db, prebuilt.id);
+    prebuilts++;
+  }
+
   console.log(
-    `Seeded the store, ${CATEGORIES.length} categories, ${created} new products, ${FEATURED_BUILDS.length} featured builds.`,
+    `Seeded the store, ${CATEGORIES.length} categories, ${created} new products, ${FEATURED_BUILDS.length} custom PC presets, ${prebuilts} new pre-built PCs.`,
   );
 }
 
