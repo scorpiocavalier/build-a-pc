@@ -279,6 +279,56 @@ test("cancelling the order puts the pre-built PC back on sale", async ({ page, i
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 });
 
+test("next to a custom PC, the pre-built PC is due in full and the deposit covers the rest", async ({
+  page,
+  isMobile,
+  sql,
+}) => {
+  test.skip(isMobile, "order tests run once, on desktop");
+  const parts = await copyParts(sql);
+  const id = await draftPrebuilt(sql, `E2E Mixed ${parts.CPU.sku}`, parts);
+  await sql.query(`UPDATE "PrebuiltPc" SET status = 'AVAILABLE' WHERE id = $1`, [id]);
+  const prebuiltCents = Object.values(parts).reduce((sum, p) => sum + p.priceCents, 0);
+  // Free stock for every part of the custom PC preset.
+  await sql.query(
+    `UPDATE "Inventory" i SET "onHand" = i.reserved + 10
+     FROM "Location" l
+     WHERE l.id = i."locationId" AND l.code = 'TOR' AND i."productId" IN (
+       SELECT "productId" FROM "BuildItem" bi JOIN "Build" b ON b.id = bi."buildId"
+       WHERE b."shareId" = 'astral-midnight')`,
+  );
+
+  await page.goto(`/en/in-stock/${id}`);
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByText("Added to your cart.")).toBeVisible();
+  await page.goto("/en/build/s/astral-midnight");
+  await page.getByRole("button", { name: "Customize this build" }).click();
+  await page.getByRole("button", { name: /^Have us build it/ }).click();
+  await expect(page.getByText("Your build was added to the cart.")).toBeVisible();
+
+  await page.goto("/en/checkout?f=pickup");
+  await expect(
+    page.getByText(
+      /^Due now: \$[\d,.]+, the pre-built PC in full plus a 30% deposit on the rest\./,
+    ),
+  ).toBeVisible();
+  const email = uniqueEmail("prebuilt-mixed");
+  await fillContactAndWindow(page, email);
+  await page.getByRole("radio", { name: /^Interac e-Transfer/ }).check();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you, Alex!" })).toBeVisible();
+
+  // Tax collection is off in these tests, so the total is the goods.
+  const order = await orderFor(sql, email);
+  const { rows } = await sql.query<{ depositCents: number; totalCents: number }>(
+    `SELECT "depositCents", "totalCents" FROM "Order" WHERE id = $1`,
+    [order.id],
+  );
+  const { depositCents, totalCents } = rows[0];
+  expect(depositCents).toBe(prebuiltCents + Math.ceil(((totalCents - prebuiltCents) * 30) / 100));
+  expect((await prebuiltRow(sql, id)).status).toBe("RESERVED");
+});
+
 test("unpublishing or deleting a pre-built PC puts its parts back; duplicating makes a draft", async ({
   adminPage,
   isMobile,

@@ -7,7 +7,12 @@ import { revalidateTag } from "next/cache";
 import type { OrderStatus, PaymentMethod, Prisma } from "@/generated/prisma/client";
 import type { CheckoutInput } from "@/lib/checkout/checkout-input";
 import { canTransition } from "@/lib/checkout/order-status";
-import { allowedPaymentMethods, depositFor, paymentStatusFor } from "@/lib/checkout/payment-rules";
+import {
+  allowedPaymentMethods,
+  depositFor,
+  paymentStatusFor,
+  shareOfTotalCents,
+} from "@/lib/checkout/payment-rules";
 import { deliversTo } from "@/lib/checkout/postal";
 import { computeQuote, type Quote } from "@/lib/checkout/pricing";
 import {
@@ -160,9 +165,18 @@ export async function quoteCheckout(
     ...settings,
     cardEnabled: stripeEnabled(),
   });
-  // Only PCs we still have to assemble need a deposit: pre-builts are ready
-  // now and paid in full.
-  const depositCents = depositFor(quote.totalCents, cart.builds.length > 0, settings);
+  // Only PCs we still have to assemble need a deposit. Pre-builts are ready
+  // now: alone they're paid in full, and next to a PC to assemble their share
+  // is due in full on top of the deposit.
+  const prebuiltCents = lines
+    .filter((l) => l.prebuiltId)
+    .reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
+  const depositCents = depositFor(
+    quote.totalCents,
+    cart.builds.length > 0,
+    settings,
+    shareOfTotalCents(prebuiltCents, quote),
+  );
   const shortages = [
     ...[...totalsByProduct(lines)]
       .filter(([, t]) => t.available < t.quantity)

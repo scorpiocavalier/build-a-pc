@@ -193,6 +193,7 @@
     },
     "assembly": "Assembly and testing",
     "deposit": "Deposit due now: {amount} ({percent}%). The rest is due at pickup or delivery.",
+    "depositWithPrebuilt": "Due now: {amount}, the pre-built PC in full plus a {percent}% deposit on the rest. The balance is due at pickup or delivery.",
     "depositCash": "Pay a deposit of {amount} by Interac e-Transfer to start assembly, then the rest in cash.",
     "depositEtransfer": "Send at least the {amount} deposit to start assembly, or the full amount.",
     "saveAddress": "Save this address to my account",

@@ -304,7 +304,7 @@ async function DetailsStep({
       depositNote={
         quoted.depositCents > 0
           ? {
-              general: t("deposit", {
+              general: t(cart.prebuilts.length > 0 ? "depositWithPrebuilt" : "deposit", {
                 amount: formatMoney(quoted.depositCents, locale),
                 percent: settings.depositPercent,
               }),

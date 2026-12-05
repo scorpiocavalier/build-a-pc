@@ -193,6 +193,7 @@
     },
     "assembly": "Assemblage et tests",
     "deposit": "Acompte dû maintenant : {amount} ({percent} %). Le solde est payable à la cueillette ou à la livraison.",
+    "depositWithPrebuilt": "Dû maintenant : {amount}, soit le PC préassemblé au complet et un acompte de {percent} % sur le reste. Le solde est payable à la cueillette ou à la livraison.",
     "depositCash": "Payez un acompte de {amount} par virement Interac pour lancer l’assemblage, puis le solde comptant.",
     "depositEtransfer": "Envoyez au moins l’acompte de {amount} pour lancer l’assemblage, ou le montant complet.",
     "saveAddress": "Enregistrer cette adresse dans mon compte",
