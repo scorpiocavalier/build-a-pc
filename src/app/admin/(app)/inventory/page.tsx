@@ -30,6 +30,7 @@ const REASON: Record<string, string> = {
   RETURN: "return",
   WRITE_OFF: "write-off",
   PURCHASE: "purchase",
+  ASSEMBLY: "pre-built PC",
 };
 
 const money = (cents: number) => formatMoney(Math.round(cents), "en");

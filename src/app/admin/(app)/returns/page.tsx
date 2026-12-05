@@ -123,7 +123,9 @@ export default async function AdminReturnsPage({ searchParams }: PageProps<"/adm
               <li key={line.id}>
                 {line.quantity} × {localize(line.orderLine.name, "en")}
                 {line.orderLine.buildGroup && (
-                  <span className="text-muted"> (assembled PC part)</span>
+                  <span className="text-muted">
+                    {line.orderLine.prebuiltId ? " (pre-built PC part)" : " (assembled PC part)"}
+                  </span>
                 )}
               </li>
             ))}

@@ -175,7 +175,19 @@ export default async function AdminOrderPage({ params }: PageProps<"/admin/order
               <li key={line.id} className="flex flex-col">
                 {line.buildGroup && order.lines[i - 1]?.buildGroup !== line.buildGroup && (
                   <span className="mt-1 text-xs font-semibold tracking-wide text-accent uppercase">
-                    Assembled PC
+                    {line.prebuiltId ? (
+                      <>
+                        Pre-built PC (ready, sold as is):{" "}
+                        <Link
+                          href={`/admin/prebuilts/${line.prebuiltId}`}
+                          className="underline underline-offset-2"
+                        >
+                          {line.prebuiltTitle?.en ?? "untitled"}
+                        </Link>
+                      </>
+                    ) : (
+                      "Assembled PC (to build)"
+                    )}
                   </span>
                 )}
                 <span className={cn("flex justify-between gap-3", line.buildGroup && "pl-3")}>

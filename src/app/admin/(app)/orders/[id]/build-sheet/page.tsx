@@ -44,7 +44,10 @@ export default async function BuildSheetPage({
   const order = await getAdminOrder(id);
   if (!order || !isAssembled(order)) notFound();
 
-  const groups = [...new Set(order.lines.flatMap((l) => (l.buildGroup ? [l.buildGroup] : [])))];
+  // Pre-built PCs in the order are already assembled: nothing to build.
+  const groups = [
+    ...new Set(order.lines.flatMap((l) => (l.buildGroup && !l.prebuiltId ? [l.buildGroup] : []))),
+  ];
 
   return (
     <div className="flex flex-col gap-6 print:text-black">

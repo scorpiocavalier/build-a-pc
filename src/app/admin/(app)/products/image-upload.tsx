@@ -4,7 +4,7 @@ import { Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
-import { uploadProductImage } from "./actions";
+import type { ImageUploadState } from "./actions";
 
 const MAX_EDGE = 2000;
 
@@ -27,7 +27,13 @@ async function shrink(file: File): Promise<Blob> {
   );
 }
 
-export function ImageUpload({ productId }: { productId: string }) {
+// Photo upload for products and pre-built PCs. `upload` is the server action
+// that stores one photo, bound to the product or PC.
+export function ImageUpload({
+  upload: uploadImage,
+}: {
+  upload: (prev: ImageUploadState, data: FormData) => Promise<ImageUploadState>;
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -46,7 +52,7 @@ export function ImageUpload({ productId }: { productId: string }) {
         }
         const data = new FormData();
         data.set("image", blob, file.name.replace(/\.\w+$/, ".webp"));
-        const result = await uploadProductImage(productId, {}, data);
+        const result = await uploadImage({}, data);
         if (result.error) {
           setStatus(`${file.name}: ${result.error}`);
           router.refresh();

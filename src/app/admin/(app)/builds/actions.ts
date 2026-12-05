@@ -44,7 +44,7 @@ export async function featureBuildAction(
     action: "build.feature",
     entity: "build",
     entityId: build.id,
-    summary: `Featured "${data.title.en}" on Prebuilt PCs`,
+    summary: `Featured "${data.title.en}" on Custom PCs`,
   });
   refresh();
   return { saved: true };
@@ -64,7 +64,7 @@ export async function updateFeaturedAction(
     action: "build.update",
     entity: "build",
     entityId: buildId,
-    summary: `Edited prebuilt "${data.title.en}"`,
+    summary: `Edited Custom PC preset "${data.title.en}"`,
   });
   refresh();
   return { saved: true };
@@ -78,7 +78,7 @@ export async function unfeatureAction(buildId: string) {
     action: "build.unfeature",
     entity: "build",
     entityId: buildId,
-    summary: "Removed a build from Prebuilt PCs",
+    summary: "Removed a build from Custom PCs",
   });
   refresh();
 }

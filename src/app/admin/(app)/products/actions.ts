@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import sharp from "sharp";
 
 import { Prisma } from "@/generated/prisma/client";
 import { parseProductInput, type RawProductInput } from "@/lib/catalog/product-input";
@@ -13,6 +12,7 @@ import { audit } from "@/server/audit";
 import { saveProduct } from "@/server/catalog/save-product";
 import { CATALOG_TAG } from "@/server/catalog/queries";
 import { db } from "@/server/db";
+import { encodeUploadedPhoto } from "@/server/photo-upload";
 import { requireAdmin } from "@/server/require-admin";
 import { deleteObjects, putObject } from "@/server/storage";
 
@@ -73,8 +73,6 @@ export async function saveProductAction(
   redirect(`/admin/products/${id}?saved=1`);
 }
 
-const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
-
 export type ImageUploadState = { error?: string };
 
 export async function uploadProductImage(
@@ -83,38 +81,23 @@ export async function uploadProductImage(
   formData: FormData,
 ): Promise<ImageUploadState> {
   const user = await requireAdmin();
-  const file = formData.get("image");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image to upload." };
-  if (file.size > MAX_UPLOAD_BYTES) return { error: "That image is larger than 4 MB." };
-
   const product = await db.product.findUnique({
     where: { id: productId },
     select: { name: true, _count: { select: { images: true } } },
   });
   if (!product) return { error: "Product not found." };
-
-  // Re-encode everything: strips metadata (e.g. GPS), fixes rotation, and
-  // rejects files that aren't really images.
-  let output;
-  try {
-    output = await sharp(Buffer.from(await file.arrayBuffer()))
-      .rotate()
-      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer({ resolveWithObject: true });
-  } catch {
-    return { error: "That file isn't an image we can read (use JPEG, PNG or WebP)." };
-  }
+  const encoded = await encodeUploadedPhoto(formData.get("image"));
+  if (!encoded.ok) return { error: encoded.error };
 
   const key = `products/${productId}/${randomUUID()}.webp`;
-  await putObject(key, output.data, "image/webp");
+  await putObject(key, encoded.photo.data, "image/webp");
   await db.productImage.create({
     data: {
       productId,
       key,
       alt: product.name as Prisma.InputJsonValue,
-      width: output.info.width,
-      height: output.info.height,
+      width: encoded.photo.width,
+      height: encoded.photo.height,
       position: product._count.images,
     },
   });
