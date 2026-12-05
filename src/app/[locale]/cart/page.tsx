@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { PackageCheck, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Image from "next/image";
@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { localize } from "@/lib/localized";
 import { formatMoney } from "@/lib/money";
-import { getCheckoutCart, MAX_LINE_QUANTITY } from "@/server/cart";
+import { cartIsEmpty, getCheckoutCart, MAX_LINE_QUANTITY } from "@/server/cart";
 
-import { removeCartBuildAction, updateCartLineAction } from "./actions";
+import { removeCartBuildAction, removeCartPrebuiltAction, updateCartLineAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Cart");
@@ -34,19 +34,20 @@ export default async function CartPage() {
 }
 
 async function CartContents() {
-  const [{ lines, builds }, t, builder, locale] = await Promise.all([
+  const [cart, t, builder, locale] = await Promise.all([
     getCheckoutCart(),
     getTranslations("Cart"),
     getTranslations("Builder"),
     getLocale(),
   ]);
+  const { lines, builds, prebuilts } = cart;
 
-  if (lines.length === 0 && builds.length === 0) {
+  if (cartIsEmpty(cart)) {
     return (
       <div className="flex flex-col items-start gap-4 rounded-lg border bg-surface p-8">
         <p className="text-muted">{t("empty")}</p>
         <Button asChild>
-          <Link href="/prebuilt">{t("continueShopping")}</Link>
+          <Link href="/custom">{t("continueShopping")}</Link>
         </Button>
       </div>
     );
@@ -56,11 +57,82 @@ async function CartContents() {
     build.parts.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
   const subtotal =
     lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0) +
-    builds.reduce((sum, b) => sum + buildCents(b), 0);
+    builds.reduce((sum, b) => sum + buildCents(b), 0) +
+    prebuilts.reduce((sum, p) => sum + p.priceCents, 0);
 
   return (
     <div className="grid gap-6 md:grid-cols-[1fr_18rem]">
       <div className="flex flex-col gap-4">
+        {prebuilts.map((prebuilt) => {
+          const title = localize(prebuilt.title, locale);
+          return (
+            <section
+              key={prebuilt.id}
+              className="flex flex-col gap-3 rounded-lg border bg-surface p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex gap-4">
+                  <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-raised">
+                    {prebuilt.imageUrl ? (
+                      <Image
+                        src={prebuilt.imageUrl}
+                        alt=""
+                        width={80}
+                        height={80}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <CategoryIcon slug="case" className="size-8 text-muted" />
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <p className="text-xs tracking-wide text-muted uppercase">
+                      {t("prebuiltBuild")}
+                    </p>
+                    <h2 className="font-semibold">
+                      <Link href={`/in-stock/${prebuilt.id}`} className="hover:text-accent">
+                        {title}
+                      </Link>
+                    </h2>
+                    {prebuilt.available ? (
+                      <p className="flex items-center gap-1.5 text-sm text-emerald-300">
+                        <PackageCheck aria-hidden="true" className="size-4" />
+                        {t("readyNow")}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-amber-300">{t("prebuiltUnavailable")}</p>
+                    )}
+                    <WindowsIncluded />
+                  </div>
+                </div>
+                <p className="font-semibold tabular-nums">
+                  {formatMoney(prebuilt.priceCents, locale)}
+                </p>
+              </div>
+              <ul className="flex flex-col gap-1 text-sm">
+                {prebuilt.parts.map((part) => (
+                  <li key={part.slot} className="flex justify-between gap-3">
+                    <span>
+                      <span className="text-muted">{builder(`slots.${part.slot!}`)}: </span>
+                      {part.quantity > 1 && `${part.quantity} × `}
+                      {localize(part.name, locale)}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatMoney(part.unitPriceCents * part.quantity, locale)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <form action={removeCartPrebuiltAction}>
+                <input type="hidden" name="prebuiltId" value={prebuilt.id} />
+                <Button size="sm" variant="ghost" aria-label={`${t("removePrebuilt")}: ${title}`}>
+                  <Trash2 aria-hidden="true" className="size-4" />
+                  {t("removePrebuilt")}
+                </Button>
+              </form>
+            </section>
+          );
+        })}
         {builds.map((build) => (
           <section key={build.id} className="flex flex-col gap-3 rounded-lg border bg-surface p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -172,7 +244,7 @@ async function CartContents() {
           <Link href="/checkout">{t("checkout")}</Link>
         </Button>
         <Link
-          href="/prebuilt"
+          href="/custom"
           className="text-center text-sm text-accent underline underline-offset-2"
         >
           {t("continueShopping")}

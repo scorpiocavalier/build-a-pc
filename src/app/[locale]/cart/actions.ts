@@ -2,7 +2,13 @@
 
 import { refresh } from "next/cache";
 
-import { addToCart, removeCartBuild, setLineQuantity } from "@/server/cart";
+import {
+  addPrebuiltToCart,
+  addToCart,
+  removeCartBuild,
+  removeCartPrebuilt,
+  setLineQuantity,
+} from "@/server/cart";
 
 export type AddToCartState = { added?: number };
 
@@ -27,5 +33,22 @@ export async function updateCartLineAction(formData: FormData) {
 
 export async function removeCartBuildAction(formData: FormData) {
   await removeCartBuild(String(formData.get("buildId") ?? ""));
+  refresh();
+}
+
+export type AddPrebuiltState = { added?: boolean; error?: "unavailable" };
+
+// A pre-built PC is unique, so it's added once, as it is.
+export async function addPrebuiltAction(
+  _prev: AddPrebuiltState,
+  formData: FormData,
+): Promise<AddPrebuiltState> {
+  const added = await addPrebuiltToCart(String(formData.get("prebuiltId") ?? ""));
+  refresh();
+  return added ? { added: true } : { error: "unavailable" };
+}
+
+export async function removeCartPrebuiltAction(formData: FormData) {
+  await removeCartPrebuilt(String(formData.get("prebuiltId") ?? ""));
   refresh();
 }

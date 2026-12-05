@@ -49,8 +49,9 @@ export async function getToday() {
       db.order.findMany({
         where: {
           ...at,
-          // Orders with an assembled PC (its parts carry a build group).
-          lines: { some: { buildGroup: { not: null } } },
+          // Orders with a PC to assemble (its parts carry a build group).
+          // Pre-built PCs are already assembled.
+          lines: { some: { buildGroup: { not: null }, prebuiltId: null } },
           status: { in: ["CONFIRMED", "ASSEMBLING"] },
         },
         orderBy: { placedAt: "asc" },

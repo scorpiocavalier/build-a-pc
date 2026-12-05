@@ -162,7 +162,7 @@ export async function deleteAccountAction(
   if (isAdminEmail(customer.email)) return { error: "staff" };
 
   await db.$transaction(async (tx) => {
-    // Builds the store features stay on /prebuilt; the rest go.
+    // Builds the store features (Custom PC presets) stay on /custom; the rest go.
     await tx.build.deleteMany({ where: { userId: customer.id, featured: false } });
     await tx.order.updateMany({ where: { userId: customer.id }, data: { userId: null } });
     await tx.user.delete({ where: { id: customer.id } });

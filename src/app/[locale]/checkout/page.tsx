@@ -13,7 +13,7 @@ import { availableDates, formatDate } from "@/lib/checkout/windows";
 import { localize } from "@/lib/localized";
 import { formatMoney } from "@/lib/money";
 import { listAddresses, type SavedAddress } from "@/server/account/addresses";
-import { getCheckoutCart, type CartLineView } from "@/server/cart";
+import { cartIsEmpty, getCheckoutCart, type CartLineView } from "@/server/cart";
 import { getCustomer, getCustomerProfile } from "@/server/customer";
 import { db } from "@/server/db";
 import {
@@ -56,7 +56,7 @@ async function CheckoutContent({ searchParams }: Pick<Props, "searchParams">) {
     getLocale(),
     getTranslations("Checkout"),
   ]);
-  if (cart.lines.length === 0 && cart.builds.length === 0) redirect(`/${locale}/cart`);
+  if (cartIsEmpty(cart)) redirect(`/${locale}/cart`);
   const account = await loadAccountDetails();
 
   // Step 1 is a plain GET form, so it works without JavaScript and the
@@ -222,9 +222,14 @@ async function FulfilmentStep({
   );
 }
 
-// Every product line in the cart, including the parts of assembled builds.
+// Every product line in the cart, including the parts of assembled builds and
+// pre-built PCs.
 function allLines(cart: CheckoutCart): CartLineView[] {
-  return [...cart.lines, ...cart.builds.flatMap((b) => b.parts)];
+  return [
+    ...cart.lines,
+    ...cart.builds.flatMap((b) => b.parts),
+    ...cart.prebuilts.flatMap((p) => p.parts),
+  ];
 }
 
 async function DetailsStep({
@@ -250,7 +255,16 @@ async function DetailsStep({
       >
         <p className="font-medium">{t("notEnoughStock")}</p>
         <ul className="list-inside list-disc text-sm">
-          {[...new Map(allLines(cart).map((l) => [l.productId, l])).values()]
+          {cart.prebuilts
+            .filter((p) => quoted.shortages.includes(p.id))
+            .map((p) => (
+              <li key={p.id}>{localize(p.title, locale)}</li>
+            ))}
+          {[
+            ...new Map(
+              [...cart.lines, ...cart.builds.flatMap((b) => b.parts)].map((l) => [l.productId, l]),
+            ).values(),
+          ]
             .filter((l) => quoted.shortages.includes(l.productId))
             .map((l) => (
               <li key={l.productId}>{localize(l.name, locale)}</li>
@@ -290,7 +304,7 @@ async function DetailsStep({
       depositNote={
         quoted.depositCents > 0
           ? {
-              general: t("deposit", {
+              general: t(cart.prebuilts.length > 0 ? "depositWithPrebuilt" : "deposit", {
                 amount: formatMoney(quoted.depositCents, locale),
                 percent: settings.depositPercent,
               }),
@@ -332,6 +346,18 @@ async function OrderSummary({
       className="flex h-fit flex-col gap-3 rounded-lg border bg-surface p-5 md:sticky md:top-20"
     >
       <h2 className="font-semibold">{t("summary")}</h2>
+      {cart.prebuilts.map((prebuilt) => (
+        <div key={prebuilt.id} className="flex flex-col gap-2 rounded-md border p-3">
+          <p className="text-sm font-medium">
+            {cartT("prebuiltBuild")}: {localize(prebuilt.title, locale)}
+          </p>
+          <ul className="flex flex-col gap-1.5 text-xs text-muted">
+            {prebuilt.parts.map((part) => lineItem(part, `${prebuilt.id}-${part.slot}`))}
+          </ul>
+          <p className="text-xs text-emerald-300">{cartT("readyNow")}</p>
+          <WindowsIncluded className="text-xs" />
+        </div>
+      ))}
       {cart.builds.map((build) => (
         <div key={build.id} className="flex flex-col gap-2 rounded-md border p-3">
           <p className="text-sm font-medium">{cartT("assembledBuild")}</p>

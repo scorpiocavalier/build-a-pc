@@ -9,7 +9,8 @@
       "builds": "Our builds",
       "cart": "Cart",
       "builder": "PC builder",
-      "prebuilt": "Prebuilt PCs",
+      "prebuilt": "Pre-built PCs",
+      "custom": "Custom PCs",
       "account": "My account"
     },
     "switchLocale": "Français",
@@ -52,7 +53,8 @@
       }
     },
     "ctaBuild": "Build your PC",
-    "ctaPrebuilt": "Prebuilt PCs"
+    "ctaPrebuilt": "Pre-built PCs",
+    "ctaCustom": "Custom PCs"
   },
   "Footer": {
     "rights": "© {year} Astral Tech Gaming. All rights reserved.",
@@ -110,7 +112,11 @@
     "quantityFor": "Quantity for {name}",
     "assembledBuild": "Assembled PC",
     "assembledIncludes": "Windows 11 Pro included",
-    "removeBuild": "Remove build"
+    "removeBuild": "Remove build",
+    "prebuiltBuild": "Pre-built PC",
+    "readyNow": "Ready now",
+    "prebuiltUnavailable": "No longer available: another customer bought it. Remove it to check out.",
+    "removePrebuilt": "Remove PC"
   },
   "Checkout": {
     "title": "Checkout",
@@ -187,6 +193,7 @@
     },
     "assembly": "Assembly and testing",
     "deposit": "Deposit due now: {amount} ({percent}%). The rest is due at pickup or delivery.",
+    "depositWithPrebuilt": "Due now: {amount}, the pre-built PC in full plus a {percent}% deposit on the rest. The balance is due at pickup or delivery.",
     "depositCash": "Pay a deposit of {amount} by Interac e-Transfer to start assembly, then the rest in cash.",
     "depositEtransfer": "Send at least the {amount} deposit to start assembly, or the full amount.",
     "saveAddress": "Save this address to my account",
@@ -337,8 +344,9 @@
     "sharedTitle": "Shared build",
     "customize": "Customize this build",
     "orderThis": "Copy to my builder",
-    "prebuiltTitle": "Prebuilt PCs",
-    "prebuiltLead": "Builds we love, ready to order as they are or to customize in the builder.",
+    "customTitle": "Custom PCs",
+    "customLead": "Our favourite builds, as a starting point. Open one, change any part in the builder with compatibility checks, and we assemble it for you.",
+    "customReady": "Built to order: ready in about {days, plural, one {# business day} other {# business days}} after the deposit.",
     "fromPrice": "{price} with assembly",
     "viewBuild": "See the build",
     "severity": {
@@ -368,6 +376,29 @@
     },
     "newBuild": "New build",
     "signInToSave": "Sign in to save this build to your account"
+  },
+  "Prebuilt": {
+    "title": "Pre-built PCs",
+    "lead": "Assembled, tested and ready now, with Windows 11 Pro installed. Each one is one of a kind: once it's sold, it's gone.",
+    "empty": "No pre-built PCs are available right now. Start from one of our custom PCs, or design your own.",
+    "seeCustom": "See custom PCs",
+    "readyNow": "Ready now",
+    "paidInFull": "Paid in full at checkout, with no deposit and no assembly wait. Pick it up or have it delivered as usual.",
+    "asIs": "Sold as shown: its parts can't be changed. Want something different? Start from a custom PC.",
+    "parts": "What's inside",
+    "addToCart": "Add to cart",
+    "adding": "Adding…",
+    "added": "Added to your cart.",
+    "notAdded": "Sorry, this PC is no longer available.",
+    "viewCart": "View cart",
+    "sold": "Sold",
+    "soldNote": "This PC has been sold. Each pre-built PC is one of a kind.",
+    "reserved": "On hold",
+    "reservedNote": "Another customer is ordering this PC. If their order doesn't go through, it comes back on sale.",
+    "photoAlt": "{title}, assembled",
+    "photoNumber": "Photo {number} of {total}",
+    "backToList": "All pre-built PCs",
+    "wattage": "Estimated peak power: {watts} W"
   },
   "Account": {
     "title": "My account",

@@ -15,6 +15,7 @@ const ENTITIES = [
   "inventory",
   "settings",
   "build",
+  "prebuilt",
   "import",
   "purchase",
 ];
@@ -24,6 +25,7 @@ function hrefFor(entity: string, id: string | null): string | null {
   if (!id) return null;
   if (entity === "order") return `/admin/orders/${id}`;
   if (entity === "product") return `/admin/products/${id}`;
+  if (entity === "prebuilt") return `/admin/prebuilts/${id}`;
   return null;
 }
 

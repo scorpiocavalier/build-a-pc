@@ -9,7 +9,7 @@ import { SettingsForm } from "../settings/settings-forms";
 
 import { featureBuildAction, unfeatureAction, updateFeaturedAction } from "./actions";
 
-export const metadata = { title: "Prebuilt PCs" };
+export const metadata = { title: "Custom PC presets" };
 // Internal pages always wait for fresh data; instant navigation isn't a goal.
 export const instant = false;
 
@@ -70,16 +70,17 @@ export default async function AdminBuildsPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-2xl font-semibold">Prebuilt PCs</h1>
+        <h1 className="text-2xl font-semibold">Custom PC presets</h1>
         <p className="mt-1 max-w-3xl text-muted">
-          These builds appear on the store&apos;s Prebuilt PCs page. To add one, put it together in
-          the PC builder on the store, copy its share link, and paste it below.
+          These builds appear on the store&apos;s Custom PCs page, where customers open one and
+          change any part in the builder. To add one, put it together in the PC builder on the
+          store, copy its share link, and paste it below.
         </p>
       </div>
 
       <section className="rounded-lg border bg-surface/60 p-5">
         <h2 className="mb-4 font-semibold">Feature a build</h2>
-        <SettingsForm action={featureBuildAction} label="Add to Prebuilt PCs" keepValues>
+        <SettingsForm action={featureBuildAction} label="Add to Custom PCs" keepValues>
           <Field
             label="Share link"
             htmlFor="share"
@@ -114,7 +115,7 @@ export default async function AdminBuildsPage() {
             </div>
             <form action={unfeatureAction.bind(null, build.id)}>
               <Button variant="outline" size="sm">
-                Remove from Prebuilt PCs
+                Remove from Custom PCs
               </Button>
             </form>
           </div>

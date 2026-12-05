@@ -7,13 +7,13 @@ import type { Locator } from "@playwright/test";
 import type pg from "pg";
 
 import { expect, test } from "./fixtures";
-import { createProduct, placePickupOrder, uniqueEmail } from "./shop-helpers";
+import { createProduct, placePickupOrder, testSkuSuffix, uniqueEmail } from "./shop-helpers";
 
 // These tests change data, so they only run in one browser project and use
 // unique SKUs per run.
 test.skip(({ isMobile }) => isMobile, "admin data tests run once, on desktop");
 
-const uniqueSku = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+const uniqueSku = (prefix: string) => `${prefix}-${testSkuSuffix()}`;
 
 test("an admin creates a product and it appears on the store", async ({ adminPage: page }) => {
   const sku = uniqueSku("E2E-PSU");
@@ -152,7 +152,7 @@ const PIXEL_PNG = Buffer.from(
   "base64",
 );
 
-// A featured (prebuilt) build and a customer's build, both with the product.
+// A featured build (Custom PC preset) and a customer's build, both with the product.
 async function addToBuilds(sql: pg.Client, productId: string, title: string) {
   const ids: string[] = [];
   for (const featured of [true, false]) {
@@ -251,12 +251,12 @@ test("a product that was never sold is deleted for good after confirming", async
   await page.goto(`/admin/products/${product.id}`);
   await expect(page.getByText("Main", { exact: true })).toBeVisible();
 
-  // The confirmation lists the prebuilt PC first. Escape cancels it.
+  // The confirmation lists the Custom PC preset first. Escape cancels it.
   const deleteButton = page.getByRole("button", { name: "Delete product" });
   const dialog = page.getByRole("dialog", { name: `Delete ${product.name} (${product.sku})?` });
   await openDialog(deleteButton, dialog);
   await expect(dialog.locator("p").first()).toHaveText(
-    `It's part of this prebuilt PC: “${buildTitle}”. It will be removed from it, so pick a replacement part.`,
+    `It's part of this Custom PC preset: “${buildTitle}”. It will be removed from it, so pick a replacement part.`,
   );
   await expect(dialog).toContainText("It will also be removed from 1 customer build.");
   await expect(dialog).toContainText("This can't be undone.");

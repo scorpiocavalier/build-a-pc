@@ -9,7 +9,7 @@ import { removalConfirmation } from "@/lib/catalog/product-removal";
 import { getCategoryDefinition } from "@/lib/specs/definitions";
 import { getAdminProduct, getProductUsage, listBrandNames } from "@/server/admin/products";
 
-import { deleteProductImage, makePrimaryImage } from "../actions";
+import { deleteProductImage, makePrimaryImage, uploadProductImage } from "../actions";
 import { DeleteProduct } from "../delete-product";
 import { ImageUpload } from "../image-upload";
 import { ProductForm } from "../product-form";
@@ -154,7 +154,7 @@ export default async function EditProductPage({
           ) : (
             <p className="text-sm text-muted">No photos yet. The store shows a placeholder icon.</p>
           )}
-          <ImageUpload productId={product.id} />
+          <ImageUpload upload={uploadProductImage.bind(null, product.id)} />
         </section>
       </ProductForm>
     </div>

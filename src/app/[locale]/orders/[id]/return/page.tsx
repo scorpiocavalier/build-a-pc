@@ -84,7 +84,7 @@ async function ReturnContent({ params, searchParams }: Props) {
               returnable: left[line.id] ?? 0,
               group:
                 line.buildGroup && order.lines[i - 1]?.buildGroup !== line.buildGroup
-                  ? cart("assembledBuild")
+                  ? cart(line.prebuiltId ? "prebuiltBuild" : "assembledBuild")
                   : null,
             }))}
           />

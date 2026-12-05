@@ -22,7 +22,7 @@ cp .env.example .env          # then set AUTH_SECRET (npx auth secret)
 docker compose up -d db       # local Postgres on :5432
 npm install                   # also generates the Prisma client
 npm run db:migrate            # apply migrations
-npm run db:seed               # placeholder catalog, tax rates and two prebuilt PCs
+npm run db:seed               # placeholder catalog, tax rates, Custom PC presets and a pre-built PC
 npm run dev                   # http://localhost:3000
 ```
 
@@ -86,8 +86,15 @@ npm run dev                   # http://localhost:3000
   (stylized shapes for now, to be replaced by real models); click a part or
   its button to inspect, swap or remove it. Falls back to a message pointing
   to the list view without WebGL.
-- `/prebuilt` lists featured builds; manage them in `/admin/builds` by pasting
-  a build's share link.
+- `/custom` lists the Custom PCs (featured builds the customer can change and
+  order assembled); manage them in `/admin/builds` ("Custom PC presets") by
+  pasting a build's share link. The old `/prebuilt` URL redirects there.
+- `/in-stock` lists the pre-built PCs: each is one assembled PC, sold as is,
+  paid in full and ready now. Manage them in `/admin/prebuilts`: a draft picks
+  one part per builder slot; publishing it takes the parts out of parts stock
+  (an ASSEMBLY movement), unpublishing or deleting it puts them back. Its price
+  is the sum of its parts' current prices. It's on hold while an order is open
+  and sold when the order is completed.
 
 ## Customer accounts
 

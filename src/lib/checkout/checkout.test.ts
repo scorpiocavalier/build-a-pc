@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { formatOrderNumber, parseOrderNumber } from "./order-number";
-import { allowedPaymentMethods, depositFor, paymentStatusFor } from "./payment-rules";
+import {
+  allowedPaymentMethods,
+  depositFor,
+  paymentStatusFor,
+  shareOfTotalCents,
+} from "./payment-rules";
 import { deliversTo, normalizePostalCode } from "./postal";
 import { computeQuote, type TaxRateInput } from "./pricing";
 import { availableDates, parseWindow } from "./windows";
@@ -64,6 +69,25 @@ describe("payment rules", () => {
   it("requires a deposit only for assembled builds, rounded up", () => {
     expect(depositFor(100_001, false, settings)).toBe(0);
     expect(depositFor(100_001, true, settings)).toBe(30_001);
+  });
+
+  it("charges pre-built PCs in full next to a PC to assemble", () => {
+    // $1,000 pre-built + $2,000 custom PC, 13% tax: $3,390 total.
+    const quote = { subtotalCents: 300_000, deliveryCents: 0, totalCents: 339_000 };
+    const prebuilt = shareOfTotalCents(100_000, quote);
+    expect(prebuilt).toBe(113_000);
+    // The pre-built in full, plus 30% of the custom PC's $2,260.
+    expect(depositFor(339_000, true, settings, prebuilt)).toBe(113_000 + 67_800);
+    // A pre-built on its own: nothing to assemble, so no deposit (paid in full).
+    expect(depositFor(113_000, false, settings, 113_000)).toBe(0);
+    // Never more than the total.
+    expect(depositFor(1000, true, settings, 5000)).toBe(1000);
+  });
+
+  it("keeps delivery out of the goods' share of the total", () => {
+    const quote = { subtotalCents: 10_000, deliveryCents: 2_000, totalCents: 13_560 };
+    expect(shareOfTotalCents(10_000, quote)).toBe(11_300);
+    expect(shareOfTotalCents(0, quote)).toBe(0);
   });
 
   it("derives payment status from amounts", () => {

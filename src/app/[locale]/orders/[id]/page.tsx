@@ -183,7 +183,9 @@ async function OrderContent({ params, searchParams }: Props) {
             <li key={line.id} className="flex flex-col gap-1">
               {line.buildGroup && order.lines[i - 1]?.buildGroup !== line.buildGroup && (
                 <span className="mt-1 text-xs font-semibold tracking-wide text-accent uppercase">
-                  {cartT("assembledBuild")}
+                  {line.prebuiltId
+                    ? `${cartT("prebuiltBuild")}${line.prebuiltTitle ? `: ${localize(line.prebuiltTitle, locale)}` : ""}`
+                    : cartT("assembledBuild")}
                 </span>
               )}
               <span className={cn("flex justify-between gap-3", line.buildGroup && "pl-3")}>

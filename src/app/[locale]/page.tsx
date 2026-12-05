@@ -40,7 +40,10 @@ export default function HomePage() {
                 <Link href="/build">{t("ctaBuild")}</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/prebuilt">{t("ctaPrebuilt")}</Link>
+                <Link href="/in-stock">{t("ctaPrebuilt")}</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/custom">{t("ctaCustom")}</Link>
               </Button>
             </div>
             <p className="text-sm text-muted">{t("comingSoon")}</p>

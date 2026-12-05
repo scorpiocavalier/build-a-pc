@@ -7,10 +7,20 @@ import { revalidateTag } from "next/cache";
 import type { OrderStatus, PaymentMethod, Prisma } from "@/generated/prisma/client";
 import type { CheckoutInput } from "@/lib/checkout/checkout-input";
 import { canTransition } from "@/lib/checkout/order-status";
-import { allowedPaymentMethods, depositFor, paymentStatusFor } from "@/lib/checkout/payment-rules";
+import {
+  allowedPaymentMethods,
+  depositFor,
+  paymentStatusFor,
+  shareOfTotalCents,
+} from "@/lib/checkout/payment-rules";
 import { deliversTo } from "@/lib/checkout/postal";
 import { computeQuote, type Quote } from "@/lib/checkout/pricing";
-import type { CartBuildView, CartLineView } from "@/server/cart";
+import {
+  cartIsEmpty,
+  type CartBuildView,
+  type CartLineView,
+  type CartPrebuiltView,
+} from "@/server/cart";
 import { CATALOG_TAG } from "@/server/catalog/queries";
 import { db } from "@/server/db";
 import { sendOrderEmail } from "@/server/email/order-emails";
@@ -55,11 +65,17 @@ async function release(tx: Tx, orderId: string) {
     where: { id: orderId },
     include: { lines: true },
   });
-  for (const line of order.lines) {
+  // A pre-built's parts were never reserved: they left parts stock when it
+  // was assembled. The PC itself goes back on sale.
+  for (const line of order.lines.filter((l) => !l.prebuiltId)) {
     await tx.$executeRaw`
       UPDATE "Inventory" SET reserved = GREATEST(reserved - ${line.quantity}, 0)
       WHERE "productId" = ${line.productId} AND "locationId" = ${order.locationId}`;
   }
+  await tx.prebuiltPc.updateMany({
+    where: { orderId, status: "RESERVED" },
+    data: { status: "AVAILABLE", orderId: null },
+  });
 }
 
 function event(tx: Tx, orderId: string, type: string, message?: string, actorId?: string | null) {
@@ -75,26 +91,40 @@ export async function getStore() {
   return db.location.findUniqueOrThrow({ where: { code: DEFAULT_LOCATION } });
 }
 
-// Everything in the cart: loose parts plus assembled builds.
-export type CheckoutCart = { lines: CartLineView[]; builds: CartBuildView[] };
+// Everything in the cart: loose parts, assembled builds and pre-built PCs.
+export type CheckoutCart = {
+  lines: CartLineView[];
+  builds: CartBuildView[];
+  prebuilts: CartPrebuiltView[];
+};
 
-type OrderLineDraft = CartLineView & { buildGroup: string | null };
+type OrderLineDraft = CartLineView & { buildGroup: string | null; prebuiltId: string | null };
 
-// Every product the order contains, with build parts tagged with their build.
-// Assembly and Windows 11 Pro are included with a build at no charge, so they
-// add no lines.
+// Every product the order contains, with build parts tagged with their build
+// and a pre-built's parts with the pre-built. Assembly and Windows 11 Pro are
+// included with a PC at no charge, so they add no lines.
 function orderLines(cart: CheckoutCart): OrderLineDraft[] {
-  const lines: OrderLineDraft[] = cart.lines.map((line) => ({ ...line, buildGroup: null }));
+  const lines: OrderLineDraft[] = cart.lines.map((line) => ({
+    ...line,
+    buildGroup: null,
+    prebuiltId: null,
+  }));
   for (const build of cart.builds) {
-    for (const part of build.parts) lines.push({ ...part, buildGroup: build.id });
+    for (const part of build.parts) lines.push({ ...part, buildGroup: build.id, prebuiltId: null });
+  }
+  for (const prebuilt of cart.prebuilts) {
+    for (const part of prebuilt.parts) {
+      lines.push({ ...part, buildGroup: prebuilt.id, prebuiltId: prebuilt.id });
+    }
   }
   return lines;
 }
 
 // Total quantity per product, since a part can be both loose and in a build.
+// A pre-built's parts aren't counted: they're already out of parts stock.
 function totalsByProduct(lines: OrderLineDraft[]) {
   const totals = new Map<string, { quantity: number; available: CartLineView["available"] }>();
-  for (const line of lines) {
+  for (const line of lines.filter((l) => !l.prebuiltId)) {
     const entry = totals.get(line.productId) ?? { quantity: 0, available: line.available };
     entry.quantity += line.quantity;
     totals.set(line.productId, entry);
@@ -107,7 +137,7 @@ export type CheckoutQuote = {
   quote: Quote;
   methods: PaymentMethod[];
   depositCents: number;
-  // Products without enough free stock.
+  // Products without enough free stock, and pre-built PCs no longer for sale.
   shortages: string[];
 };
 
@@ -135,10 +165,24 @@ export async function quoteCheckout(
     ...settings,
     cardEnabled: stripeEnabled(),
   });
-  const depositCents = depositFor(quote.totalCents, cart.builds.length > 0, settings);
-  const shortages = [...totalsByProduct(lines)]
-    .filter(([, t]) => t.available < t.quantity)
-    .map(([productId]) => productId);
+  // Only PCs we still have to assemble need a deposit. Pre-builts are ready
+  // now: alone they're paid in full, and next to a PC to assemble their share
+  // is due in full on top of the deposit.
+  const prebuiltCents = lines
+    .filter((l) => l.prebuiltId)
+    .reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
+  const depositCents = depositFor(
+    quote.totalCents,
+    cart.builds.length > 0,
+    settings,
+    shareOfTotalCents(prebuiltCents, quote),
+  );
+  const shortages = [
+    ...[...totalsByProduct(lines)]
+      .filter(([, t]) => t.available < t.quantity)
+      .map(([productId]) => productId),
+    ...cart.prebuilts.filter((p) => !p.available).map((p) => p.id),
+  ];
   return { location, quote, methods, depositCents, shortages };
 }
 
@@ -159,7 +203,7 @@ export async function placeOrder(
   // The signed-in customer, so the order shows in their account.
   userId: string | null = null,
 ): Promise<PlaceOrderResult> {
-  if (cart.lines.length === 0 && cart.builds.length === 0) return { ok: false, error: "empty" };
+  if (cartIsEmpty(cart)) return { ok: false, error: "empty" };
   const quoted = await quoteCheckout(
     cart,
     input.fulfilment === "PICKUP"
@@ -224,16 +268,34 @@ export async function placeOrder(
               unitPriceCents: line.unitPriceCents,
               quantity: line.quantity,
               buildGroup: line.buildGroup,
+              prebuiltId: line.prebuiltId,
               slot: line.slot ?? null,
             })),
           },
         },
       });
+      // Hold each pre-built PC for this order, unless someone got there first.
+      const taken: string[] = [];
+      for (const prebuilt of cart.prebuilts) {
+        const held = await tx.prebuiltPc.updateMany({
+          where: { id: prebuilt.id, status: "AVAILABLE" },
+          data: { status: "RESERVED", orderId: order.id },
+        });
+        if (held.count !== 1) taken.push(prebuilt.id);
+      }
+      if (taken.length) throw new OutOfStockError(taken);
+
       await event(
         tx,
         order.id,
         "placed",
-        `${input.method}${cart.builds.length ? ` · ${cart.builds.length} assembled` : ""}`,
+        [
+          input.method,
+          cart.builds.length && `${cart.builds.length} assembled`,
+          cart.prebuilts.length && `${cart.prebuilts.length} pre-built`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       );
       return order.id;
     });
@@ -371,8 +433,30 @@ export async function changeStatus(
     if (!check.ok) throw new Error(check.reason);
 
     if (to === "COMPLETED") {
+      // A pre-built's parts left parts stock when it was assembled: record
+      // what they cost then, and mark the PC sold.
+      const prebuiltItems = await tx.prebuiltItem.findMany({
+        where: { prebuiltId: { in: order.lines.flatMap((l) => l.prebuiltId ?? []) } },
+      });
+      for (const line of order.lines.filter((l) => l.prebuiltId)) {
+        const item = prebuiltItems.find(
+          (i) =>
+            i.prebuiltId === line.prebuiltId &&
+            i.productId === line.productId &&
+            i.slot === line.slot,
+        );
+        await tx.orderLine.update({
+          where: { id: line.id },
+          data: { unitCostCents: item?.unitCostCents ?? null },
+        });
+      }
+      await tx.prebuiltPc.updateMany({
+        where: { orderId, status: "RESERVED" },
+        data: { status: "SOLD", soldAt: new Date() },
+      });
+
       // The goods have left: turn the reservation into a real stock deduction.
-      for (const line of order.lines) {
+      for (const line of order.lines.filter((l) => !l.prebuiltId)) {
         // Record what the units cost, for profit reporting.
         const unitCostCents = await averageCost(tx, line.productId, order.locationId);
         await tx.orderLine.update({ where: { id: line.id }, data: { unitCostCents } });

@@ -278,7 +278,7 @@ export async function deleteSavedBuild(userId: string, id: string) {
     select: { featured: true, editToken: true },
   });
   if (!build) return;
-  // A build the store features on /prebuilt stays; it just leaves the account.
+  // A build the store features on /custom (a Custom PC preset) stays; it just leaves the account.
   if (build.featured) {
     await db.build.update({ where: { id }, data: { userId: null } });
   } else {

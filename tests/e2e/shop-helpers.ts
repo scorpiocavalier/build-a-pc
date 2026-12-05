@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -8,6 +8,13 @@ import type pg from "pg";
 
 // Helpers for order tests. Each test creates its own product so tests can run
 // in parallel and repeatedly without using up the seeded stock.
+
+// A random suffix for test SKUs, in letters only. Search matches any part of
+// a SKU, so digits could make a test product show up in a search for a model
+// number such as "9800" (tests/e2e/catalog.spec.ts).
+export function testSkuSuffix(length = 10) {
+  return Array.from(randomBytes(length), (b) => String.fromCharCode(65 + (b % 26))).join("");
+}
 
 export async function createProduct(
   sql: pg.Client,
@@ -20,7 +27,7 @@ export async function createProduct(
   } = {},
 ) {
   const id = randomUUID();
-  const sku = `E2E-${id.slice(0, 8).toUpperCase()}`;
+  const sku = `E2E-${testSkuSuffix()}`;
   const slug = sku.toLowerCase();
   const name = `Test Fan ${sku}`;
   await sql.query(

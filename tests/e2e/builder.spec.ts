@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { fillContactAndWindow, latestEmailTo, orderFor, uniqueEmail } from "./shop-helpers";
 
-// Uses the seeded catalog and its featured builds ("Astral Midnight" is all
-// in stock).
+// Uses the seeded catalog and its featured builds, the Custom PC presets
+// ("Astral Midnight" is all in stock).
 
 async function pick(page: Page, slot: string, name: string) {
   await page.goto(`/en/build/${slot}`);
@@ -48,7 +48,7 @@ test("a shared build is read-only and can be copied into your own builder", asyn
   page,
   browser,
 }) => {
-  await page.goto("/en/prebuilt");
+  await page.goto("/en/custom");
   await expect(
     page.getByRole("link", { name: /Astral Midnight/ }).getByText("Windows 11 Pro included"),
   ).toBeVisible();
@@ -184,7 +184,7 @@ test("an assembled PC goes through checkout with a deposit, assembly and pickup"
 });
 
 test("assembled PCs show Windows 11 Pro included in French", async ({ page }) => {
-  await page.goto("/fr/prebuilt");
+  await page.goto("/fr/custom");
   await expect(page.getByText("Windows 11 Pro inclus").first()).toBeVisible();
   await page.goto("/fr/build/s/astral-midnight");
   await expect(

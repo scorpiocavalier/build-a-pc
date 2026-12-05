@@ -18,27 +18,37 @@ export type OrderForTransition = {
   status: OrderStatus;
   fulfilment: Fulfilment;
   paymentStatus: PaymentStatus;
-  // Lines with a build group belong to an assembled PC.
-  lines?: readonly { buildGroup: string | null }[];
+  // Lines with a build group belong to a PC: one we assemble for the order,
+  // or a pre-built (prebuiltId set) that's already assembled.
+  lines?: readonly OrderLineKind[];
   depositCents?: number;
   paidCents?: number;
 };
 
+export type OrderLineKind = { buildGroup: string | null; prebuiltId?: string | null };
+
 export type TransitionCheck = { ok: true } | { ok: false; reason: string };
 
-// Whether the order includes an assembled PC. Older orders also carry an
-// assembly fee, but new ones don't, so the build lines are what count.
-export function isAssembled(order: { lines?: readonly { buildGroup: string | null }[] }): boolean {
-  return (order.lines ?? []).some((line) => line.buildGroup !== null);
+// Whether the order includes a PC we still have to assemble. Older orders
+// also carry an assembly fee, but new ones don't, so the build lines are what
+// count. Pre-built PCs are ready now, so they don't count.
+export function isAssembled(order: { lines?: readonly OrderLineKind[] }): boolean {
+  return (order.lines ?? []).some((line) => line.buildGroup !== null && !line.prebuiltId);
+}
+
+// Whether the order includes a pre-built PC (already assembled, ready now).
+export function hasPrebuilt(order: { lines?: readonly OrderLineKind[] }): boolean {
+  return (order.lines ?? []).some((line) => !!line.prebuiltId);
 }
 
 // Orders placed since assembly became free include Windows 11 Pro with each
-// assembled PC. Older ones were charged a fee and list the licence they got.
+// PC, assembled to order or pre-built. Older ones were charged a fee and
+// list the licence they got.
 export function includesWindowsPro(order: {
   assemblyCents: number;
-  lines: readonly { buildGroup: string | null }[];
+  lines: readonly OrderLineKind[];
 }): boolean {
-  return isAssembled(order) && order.assemblyCents === 0;
+  return order.lines.some((line) => line.buildGroup !== null) && order.assemblyCents === 0;
 }
 
 export function canTransition(order: OrderForTransition, to: OrderStatus): TransitionCheck {

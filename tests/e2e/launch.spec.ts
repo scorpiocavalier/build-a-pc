@@ -23,7 +23,10 @@ test("the sitemap lists pages in both languages, and robots points to it", async
     'hreflang="fr-CA" href="http://localhost:3000/fr/p/amd-ryzen-7-9800x3d"',
   );
   expect(sitemap).toContain("/fr/returns</loc>");
-  expect(sitemap).toContain("/fr/prebuilt</loc>");
+  expect(sitemap).toContain("/fr/custom</loc>");
+  expect(sitemap).toContain("/fr/in-stock</loc>");
+  expect(sitemap).toContain("/en/in-stock/seed-astral-nova</loc>");
+  expect(sitemap).not.toContain("/prebuilt");
   expect(sitemap).not.toContain("/admin");
   // The parts shop was removed (#34).
   expect(sitemap).not.toContain("/shop");
@@ -35,9 +38,12 @@ test("the sitemap lists pages in both languages, and robots points to it", async
 });
 
 test("pages link to their other-language version", async ({ page }) => {
-  await page.goto("/fr/prebuilt");
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/fr\/prebuilt$/);
-  await expect(page.locator('link[hreflang="en-CA"]')).toHaveAttribute("href", /\/en\/prebuilt$/);
+  await page.goto("/fr/custom");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/fr\/custom$/);
+  await expect(page.locator('link[hreflang="en-CA"]')).toHaveAttribute("href", /\/en\/custom$/);
+  await page.goto("/fr/in-stock");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/fr\/in-stock$/);
+  await expect(page.locator('link[hreflang="en-CA"]')).toHaveAttribute("href", /\/en\/in-stock$/);
 });
 
 test("the policy pages are linked from the footer, in both languages", async ({ page }) => {
