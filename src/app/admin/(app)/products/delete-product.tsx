@@ -33,7 +33,13 @@ export function DeleteProduct({
 
   return (
     <>
-      <Button variant="danger" type="button" onClick={() => dialog.current?.showModal()}>
+      {/* Outlined, so it's less prominent than Save next to it. */}
+      <Button
+        variant="outline"
+        type="button"
+        className="border-red-400/60 text-red-300 hover:bg-red-400/10"
+        onClick={() => dialog.current?.showModal()}
+      >
         <Trash2 aria-hidden="true" className="size-4" />
         Delete product
       </Button>

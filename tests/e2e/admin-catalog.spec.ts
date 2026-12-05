@@ -29,15 +29,20 @@ test("an admin creates a product and it appears on the store", async ({ adminPag
   await page.getByLabel("Stock on hand").fill("7");
 
   // Submitting without required specs shows errors and keeps what was typed.
-  await page.getByRole("button", { name: "Create product" }).click();
+  // The first "Create product" is the one in the header, at the top right.
+  const create = page.getByRole("button", { name: "Create product" });
+  await expect(create).toHaveCount(2);
+  await create.first().click();
   await expect(page.getByText("Please fix the errors below.")).toBeVisible();
+  await expect(page.getByText(/^\d+ errors to fix$/)).toBeVisible();
   await expect(page.getByText("Wattage is required")).toBeVisible();
   await expect(page.getByLabel("SKU")).toHaveValue(sku);
 
   await page.getByLabel("Wattage (W)").fill("650");
   await page.getByLabel("Form factor").selectOption("ATX");
   await page.getByRole("checkbox", { name: "8-pin" }).check();
-  await page.getByRole("button", { name: "Create product" }).click();
+  // The second one sits after the last field.
+  await create.last().click();
   await expect(page.getByText("Saved.")).toBeVisible();
 
   await page.goto(`/fr/search?q=${sku}`);
@@ -173,6 +178,41 @@ async function addToBuilds(sql: pg.Client, productId: string, title: string) {
 }
 
 // Clicks until the dialog opens: a click before the page hydrates does nothing.
+test("the edit page keeps Save and Delete at the top right while scrolling", async ({
+  adminPage: page,
+  sql,
+}) => {
+  const product = await createProduct(sql);
+  await page.goto(`/admin/products/${product.id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(product.name);
+
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(save).toHaveCount(2);
+  const top = save.first();
+  const del = page.getByRole("button", { name: "Delete product" });
+  // Both sit to the right of the title, on the same row.
+  const [title, saveBox, delBox] = await Promise.all([
+    page.getByRole("heading", { level: 1 }).boundingBox(),
+    top.boundingBox(),
+    del.boundingBox(),
+  ]);
+  expect(saveBox!.x).toBeGreaterThan(title!.x + title!.width);
+  expect(delBox!.x).toBeLessThan(saveBox!.x);
+  expect(Math.abs(saveBox!.y - delBox!.y)).toBeLessThan(4);
+
+  // After scrolling to the last field, the top Save is still on screen and saves.
+  await page.getByLabel("Price (CAD)", { exact: true }).fill("123.45");
+  await save.last().scrollIntoViewIfNeeded();
+  await expect(top).toBeInViewport();
+  await expect(del).toBeInViewport();
+  await top.click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  const { rows } = await sql.query(`SELECT "priceCents" FROM "Product" WHERE id = $1`, [
+    product.id,
+  ]);
+  expect(rows[0].priceCents).toBe(12345);
+});
+
 async function openDialog(button: Locator, dialog: Locator) {
   await expect(async () => {
     await button.click();
@@ -212,9 +252,9 @@ test("a product that was never sold is deleted for good after confirming", async
   await expect(page.getByText("Main", { exact: true })).toBeVisible();
 
   // The confirmation lists the prebuilt PC first. Escape cancels it.
-  const danger = page.getByRole("region", { name: "Danger zone" });
+  const deleteButton = page.getByRole("button", { name: "Delete product" });
   const dialog = page.getByRole("dialog", { name: `Delete ${product.name} (${product.sku})?` });
-  await openDialog(danger.getByRole("button", { name: "Delete product" }), dialog);
+  await openDialog(deleteButton, dialog);
   await expect(dialog.locator("p").first()).toHaveText(
     `It's part of this prebuilt PC: “${buildTitle}”. It will be removed from it, so pick a replacement part.`,
   );
@@ -223,7 +263,7 @@ test("a product that was never sold is deleted for good after confirming", async
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(danger.getByRole("button", { name: "Delete product" })).toBeFocused();
+  await expect(deleteButton).toBeFocused();
 
   // Keyboard only: open it again, tab to the confirm button and press Enter.
   await page.keyboard.press("Enter");
@@ -291,9 +331,11 @@ test("a product that was sold or bought is archived instead, and past orders kee
   await expect(page).toHaveURL(new RegExp(`/admin/products/${product.id}\\?archived=1$`));
   await expect(page.getByRole("status").filter({ hasText: "Archived instead" })).toBeVisible();
   await expect(page.getByLabel("Status")).toHaveValue("ARCHIVED");
-  await expect(page.getByRole("region", { name: "Danger zone" })).toContainText(
-    "It can't be deleted because past orders or purchases include it.",
-  );
+  // An archived product that was sold can't go further: a note replaces the button.
+  await expect(
+    page.getByText("It can't be deleted because past orders or purchases include it."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete product" })).toHaveCount(0);
 
   const { rows } = await sql.query(`SELECT status FROM "Product" WHERE id = $1`, [product.id]);
   expect(rows[0].status).toBe("ARCHIVED");

@@ -43,17 +43,15 @@ export default async function NewProductPage({ searchParams }: PageProps<"/admin
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <Link href="/admin/products/new" className="text-sm text-muted hover:text-foreground">
-          ← Choose another category
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold">New product: {definition.name.en}</h1>
-      </div>
+      <Link href="/admin/products/new" className="-mb-4 text-sm text-muted hover:text-foreground">
+        ← Choose another category
+      </Link>
       <ProductForm
         productId={null}
         definition={definition}
         initial={{ status: "DRAFT", stock: "0" }}
         brands={await listBrandNames()}
+        heading={<h1 className="text-2xl font-semibold">New product: {definition.name.en}</h1>}
       />
     </div>
   );
