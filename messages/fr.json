@@ -10,6 +10,7 @@
       "cart": "Panier",
       "builder": "Configurateur",
       "prebuilt": "PC préassemblés",
+      "custom": "PC personnalisés",
       "account": "Mon compte"
     },
     "switchLocale": "English",
@@ -52,7 +53,8 @@
       }
     },
     "ctaBuild": "Configurez votre PC",
-    "ctaPrebuilt": "PC préassemblés"
+    "ctaPrebuilt": "PC préassemblés",
+    "ctaCustom": "PC personnalisés"
   },
   "Footer": {
     "rights": "© {year} Astral Tech Gaming. Tous droits réservés.",
@@ -110,7 +112,11 @@
     "quantityFor": "Quantité pour {name}",
     "assembledBuild": "PC assemblé",
     "assembledIncludes": "Windows 11 Pro inclus",
-    "removeBuild": "Retirer le montage"
+    "removeBuild": "Retirer le montage",
+    "prebuiltBuild": "PC préassemblé",
+    "readyNow": "Prêt maintenant",
+    "prebuiltUnavailable": "N'est plus offert : un autre client l'a acheté. Retirez-le pour passer la commande.",
+    "removePrebuilt": "Retirer le PC"
   },
   "Checkout": {
     "title": "Caisse",
@@ -337,8 +343,9 @@
     "sharedTitle": "Montage partagé",
     "customize": "Personnaliser ce montage",
     "orderThis": "Copier dans mon configurateur",
-    "prebuiltTitle": "PC préassemblés",
-    "prebuiltLead": "Nos montages préférés, à commander tels quels ou à personnaliser dans le configurateur.",
+    "customTitle": "PC personnalisés",
+    "customLead": "Nos montages préférés, comme point de départ. Ouvrez-en un, changez n'importe quelle pièce dans le configurateur avec vérification de compatibilité, et nous l'assemblons pour vous.",
+    "customReady": "Monté sur commande : prêt en environ {days, plural, one {# jour ouvrable} other {# jours ouvrables}} après le dépôt.",
     "fromPrice": "{price} avec assemblage",
     "viewBuild": "Voir le montage",
     "severity": {
@@ -368,6 +375,29 @@
     },
     "newBuild": "Nouvelle configuration",
     "signInToSave": "Connectez-vous pour enregistrer cette configuration dans votre compte"
+  },
+  "Prebuilt": {
+    "title": "PC préassemblés",
+    "lead": "Assemblés, testés et prêts maintenant, avec Windows 11 Pro installé. Chacun est unique : une fois vendu, il n'est plus offert.",
+    "empty": "Aucun PC préassemblé n'est offert pour le moment. Partez d'un de nos PC personnalisés ou concevez le vôtre.",
+    "seeCustom": "Voir les PC personnalisés",
+    "readyNow": "Prêt maintenant",
+    "paidInFull": "Payé en entier à la commande, sans dépôt ni délai d'assemblage. Ramassage ou livraison comme d'habitude.",
+    "asIs": "Vendu tel quel : ses pièces ne peuvent pas être changées. Vous voulez autre chose? Partez d'un PC personnalisé.",
+    "parts": "Ce qu'il contient",
+    "addToCart": "Ajouter au panier",
+    "adding": "Ajout…",
+    "added": "Ajouté à votre panier.",
+    "notAdded": "Désolé, ce PC n'est plus offert.",
+    "viewCart": "Voir le panier",
+    "sold": "Vendu",
+    "soldNote": "Ce PC a été vendu. Chaque PC préassemblé est unique.",
+    "reserved": "En attente",
+    "reservedNote": "Un autre client est en train de commander ce PC. Si sa commande n'aboutit pas, il sera remis en vente.",
+    "photoAlt": "{title}, assemblé",
+    "photoNumber": "Photo {number} de {total}",
+    "backToList": "Tous les PC préassemblés",
+    "wattage": "Consommation maximale estimée : {watts} W"
   },
   "Account": {
     "title": "Mon compte",

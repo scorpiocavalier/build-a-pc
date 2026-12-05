@@ -39,16 +39,19 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   // The parts shop (/shop and /c/<category>) was removed (#34): old links and
-  // search results land on the prebuilt PCs instead. Unprefixed paths go to
-  // /prebuilt, and the i18n proxy then picks the visitor's locale as usual.
-  // The store locations page was removed when the site went to one store
-  // (#52); its links land on the home page.
+  // search results land on the Custom PCs instead. So do links to /prebuilt,
+  // which listed those presets before they were renamed Custom PCs (#40).
+  // Unprefixed paths go to /custom, and the i18n proxy then picks the
+  // visitor's locale as usual. The store locations page was removed when the
+  // site went to one store (#52); its links land on the home page.
   async redirects() {
     return [
-      { source: "/:locale(en|fr)/shop", destination: "/:locale/prebuilt", permanent: true },
-      { source: "/:locale(en|fr)/c/:path+", destination: "/:locale/prebuilt", permanent: true },
-      { source: "/shop", destination: "/prebuilt", permanent: true },
-      { source: "/c/:path+", destination: "/prebuilt", permanent: true },
+      { source: "/:locale(en|fr)/prebuilt", destination: "/:locale/custom", permanent: true },
+      { source: "/prebuilt", destination: "/custom", permanent: true },
+      { source: "/:locale(en|fr)/shop", destination: "/:locale/custom", permanent: true },
+      { source: "/:locale(en|fr)/c/:path+", destination: "/:locale/custom", permanent: true },
+      { source: "/shop", destination: "/custom", permanent: true },
+      { source: "/c/:path+", destination: "/custom", permanent: true },
       { source: "/:locale(en|fr)/locations", destination: "/:locale", permanent: true },
       { source: "/locations", destination: "/", permanent: true },
     ];

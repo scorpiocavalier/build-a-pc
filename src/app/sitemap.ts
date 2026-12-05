@@ -6,10 +6,20 @@ import { CATALOG_TAG } from "@/server/catalog/queries";
 import { db } from "@/server/db";
 import { siteUrl } from "@/server/seo";
 
-// Every public page in both languages, with hreflang alternates. Products and
-// featured builds come from the database.
+// Every public page in both languages, with hreflang alternates. Products,
+// custom PC presets (featured builds) and pre-built PCs for sale come from
+// the database.
 
-const STATIC_PATHS = ["", "/build", "/prebuilt", "/returns", "/warranty", "/privacy", "/terms"];
+const STATIC_PATHS = [
+  "",
+  "/in-stock",
+  "/custom",
+  "/build",
+  "/returns",
+  "/warranty",
+  "/privacy",
+  "/terms",
+];
 
 async function catalogPaths() {
   "use cache";
@@ -21,11 +31,15 @@ async function catalogPaths() {
       select: { slug: true, updatedAt: true },
     }),
     db.build.findMany({ where: { featured: true }, select: { shareId: true, updatedAt: true } }),
+    db.prebuiltPc.findMany({
+      where: { status: "AVAILABLE" },
+      select: { id: true, updatedAt: true },
+    }),
   ]);
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, builds] = await catalogPaths();
+  const [products, builds, prebuilts] = await catalogPaths();
   const base = siteUrl();
   const entry = (path: string, lastModified?: Date) =>
     routing.locales.map((locale) => ({
@@ -42,5 +56,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...STATIC_PATHS.flatMap((path) => entry(path)),
     ...products.flatMap((p) => entry(`/p/${p.slug}`, p.updatedAt)),
     ...builds.flatMap((b) => entry(`/build/s/${b.shareId}`, b.updatedAt)),
+    ...prebuilts.flatMap((p) => entry(`/in-stock/${p.id}`, p.updatedAt)),
   ];
 }
